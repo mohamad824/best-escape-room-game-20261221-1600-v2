@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clockwork Theatre — One Last Curtain (3D Escape Room)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #160a20;
+    font-family: Georgia, 'Times New Roman', serif; color: #f3e7c8; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #game:active { cursor: grabbing; }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  .hud button { pointer-events: auto; }
+  #topbar { top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+    align-items: flex-start; padding: 10px 14px; gap: 12px; }
+  .plate { background: rgba(24,10,36,.78); border: 2px solid #c9962e; border-radius: 10px;
+    padding: 7px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.55); }
+  #titlePlate { max-width: 430px; }
+  #titlePlate h1 { margin: 0; font-size: 19px; letter-spacing: 1.5px; color: #ffd977; white-space: nowrap; }
+  #objective { margin: 3px 0 0; font-size: 14.5px; line-height: 1.3; color: #f3e7c8; }
+  #objective b { color: #8fe3c0; }
+  #stats { text-align: right; min-width: 196px; }
+  #timer { font-size: 30px; font-weight: bold; color: #ffd977; line-height: 1; font-variant-numeric: tabular-nums; }
+  #timer.low { color: #ff6a5e; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  #locks { font-size: 16px; margin-top: 4px; letter-spacing: 1px; }
+  #locks .open { color: #57ff8a; }
+  #roomName { font-size: 13px; color: #cbb98f; margin-top: 2px; letter-spacing: 2px; }
+  #sideBtns { right: 14px; top: 128px; display: flex; flex-direction: column; gap: 8px; }
+  .sideBtn { background: rgba(24,10,36,.82); color: #ffd977; border: 2px solid #c9962e;
+    border-radius: 9px; padding: 8px 12px; font: bold 14px Georgia, serif; cursor: pointer; min-width: 118px; }
+  .sideBtn:hover { background: rgba(74,40,110,.9); }
+  #bottombar { bottom: 0; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 12px 10px; }
+  #hoverLabel { font-size: 17px; font-weight: bold; color: #fff3c4; text-shadow: 0 2px 8px #000, 0 0 22px rgba(255,180,60,.55);
+    min-height: 22px; letter-spacing: .4px; }
+  #toast { font-size: 16.5px; color: #ffe9b0; background: rgba(24,10,36,.8); border: 1.5px solid rgba(201,150,46,.75);
+    border-radius: 9px; padding: 6px 16px; max-width: 860px; text-align: center; opacity: 0; transition: opacity .25s; }
+  #toast.show { opacity: 1; }
+  #inventory { display: flex; gap: 8px; align-items: stretch; pointer-events: auto; }
+  #invLabel { align-self: center; font-size: 13px; letter-spacing: 2px; color: #ffd977;
+    background: rgba(24,10,36,.78); border: 2px solid #c9962e; border-radius: 9px; padding: 12px 10px; }
+  .slot { width: 86px; min-height: 62px; background: rgba(24,10,36,.85); border: 2px solid #7a5a1c;
+    border-radius: 10px; color: #f3e7c8; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; font-family: Georgia, serif; }
+  .slot .glyph { font-size: 24px; line-height: 1; }
+  .slot .name { font-size: 11.5px; font-weight: bold; text-align: center; line-height: 1.1; }
+  .slot.empty { opacity: .38; cursor: default; }
+  .slot.selected { border-color: #57ff8a; box-shadow: 0 0 14px rgba(87,255,138,.65); background: rgba(20,60,40,.88); }
+  #controls { font-size: 12.5px; color: #e8dcc0; background: rgba(10,5,18,.62); border-radius: 7px; padding: 3px 12px; }
+  #crosshair { left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%;
+    background: rgba(255,243,196,.9); box-shadow: 0 0 8px rgba(255,200,80,.9); }
+  .panelWrap { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    background: rgba(8,3,14,.45); }
+  .panelWrap.show { display: flex; }
+  .panel { background: linear-gradient(160deg, #2c1544, #180a28); border: 3px solid #c9962e; border-radius: 16px;
+    padding: 22px 28px; max-width: 620px; width: min(92vw, 620px); max-height: 88vh; overflow: auto;
+    box-shadow: 0 18px 60px rgba(0,0,0,.75); text-align: center; }
+  .panel h2 { margin: 0 0 8px; color: #ffd977; letter-spacing: 1.5px; font-size: 27px; }
+  .panel p { font-size: 16.5px; line-height: 1.5; margin: 8px 0; text-align: left; white-space: pre-line; }
+  .panel .center { text-align: center; }
+  .bigBtn { background: linear-gradient(180deg, #a4133c, #7c1f2e); color: #fff3c4; border: 2px solid #ffd977;
+    border-radius: 11px; padding: 12px 30px; font: bold 19px Georgia, serif; cursor: pointer; margin: 10px 5px 2px; }
+  .bigBtn:hover { filter: brightness(1.25); }
+  .ghostBtn { background: transparent; color: #ffd977; border: 2px solid #c9962e; border-radius: 11px;
+    padding: 11px 22px; font: bold 16px Georgia, serif; cursor: pointer; margin: 10px 5px 2px; }
+  #titlePanel { text-align: left; }
+  #titlePanel h2 { font-size: 38px; text-align: center; margin-bottom: 0; }
+  #titlePanel .sub { text-align: center; color: #8fe3c0; font-size: 19px; letter-spacing: 3px; margin: 2px 0 10px; }
+  .howto { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0 4px; }
+  .howto span { background: rgba(255,217,119,.12); border: 1.5px solid rgba(201,150,46,.7); border-radius: 8px;
+    padding: 5px 11px; font-size: 13.5px; }
+  #keypadDisplay { font: bold 40px monospace; letter-spacing: 14px; background: #0d2b1e; color: #7dffb0;
+    border: 2px solid #c9962e; border-radius: 10px; padding: 8px 0 8px 14px; margin: 10px auto; width: 250px; }
+  .padGrid { display: grid; grid-template-columns: repeat(3, 76px); gap: 9px; justify-content: center; }
+  .padKey { font: bold 26px Georgia, serif; padding: 13px 0; border-radius: 10px; cursor: pointer;
+    background: #454e59; color: #f3e7c8; border: 2px solid #141a20; }
+  .padKey:hover { background: #5a6675; }
+  .padKey.go { background: #1d6b46; } .padKey.clear { background: #7c1f2e; }
+  #dialValue { font: bold 64px Georgia, serif; color: #ffd977; line-height: 1; }
+  #dialRange { width: 340px; max-width: 80vw; accent-color: #e8b64c; height: 34px; }
+  .journalNote { text-align: left; background: rgba(246,234,210,.94); color: #33240a; border-radius: 10px;
+    padding: 12px 18px; margin: 10px 0; }
+  .journalNote h3 { margin: 0 0 4px; color: #5b2a86; font-size: 17px; }
+  .journalNote p { color: #33240a; font-size: 15px; margin: 0; }
+  #gradeLetter { font-size: 92px; font-weight: bold; color: #ffd977; line-height: 1;
+    text-shadow: 0 0 34px rgba(255,180,60,.8); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) {
+    #titlePlate h1 { font-size: 15px; } #objective { font-size: 12.5px; }
+    #timer { font-size: 22px; } .slot { width: 64px; } #controls { display: none; }
+    #sideBtns { top: auto; bottom: 150px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="The Clockwork Theatre: a 3D escape room. WASD to walk, drag to look, click glowing hotspots to solve three locks and escape before the final curtain."></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div class="hud" id="topbar">
+  <div class="plate" id="titlePlate">
+    <h1>🎭 THE CLOCKWORK THEATRE</h1>
+    <p id="objective"><b>Objective:</b> <span id="objectiveText"></span></p>
+  </div>
+  <div class="plate" id="stats">
+    <div id="timer">8:00</div>
+    <div id="locks">🔒🔒🔒 <span id="lockCount">0/3 locks</span></div>
+    <div id="roomName">THE STAGE</div>
+  </div>
+</div>
+
+<div class="hud" id="sideBtns">
+  <button class="sideBtn" id="hintBtn">💡 Hint</button>
+  <button class="sideBtn" id="journalBtn">📓 Journal</button>
+  <button class="sideBtn" id="soundBtn">🔊 Sound</button>
+  <button class="sideBtn" id="restartBtn">↺ Restart</button>
+</div>
+
+<div class="hud" id="crosshair"></div>
+
+<div class="hud" id="bottombar">
+  <div id="hoverLabel"></div>
+  <div id="toast"></div>
+  <div id="inventory"><div id="invLabel">🎒<br>ITEMS</div></div>
+  <div id="controls">WASD walk · drag / ←→↑↓ look · click glowing ◆ hotspots (or E) · click two items to combine · H hint · J journal</div>
+</div>
+
+<div class="panelWrap" id="titleWrap">
+  <div class="panel" id="titlePanel">
+    <h2>🎭 THE CLOCKWORK THEATRE</h2>
+    <div class="sub">— ONE LAST CURTAIN —</div>
+    <div id="introText"></div>
+    <div class="howto">
+      <span>🚶 WASD walk</span><span>🖱️ Drag to look</span><span>◆ Click hotspots</span>
+      <span>🔒 3 locks</span><span>🎒 Combine items</span><span>⏱️ 8:00 to escape</span>
+    </div>
+    <p class="center"><button class="bigBtn" id="startBtn">▶ &nbsp;Take your cue — escape!</button></p>
+  </div>
+</div>
+
+<div class="panelWrap" id="noteWrap">
+  <div class="panel">
+    <h2 id="noteTitle"></h2>
+    <p id="noteBody"></p>
+    <button class="bigBtn" id="noteClose">Put it in the journal</button>
+  </div>
+</div>
+
+<div class="panelWrap" id="keypadWrap">
+  <div class="panel">
+    <h2>🔒 KEYPAD LOCK</h2>
+    <p class="center">Three digits. Her favourite seats, hidden in plain sight on the poster.</p>
+    <div id="keypadDisplay">_ _ _</div>
+    <div class="padGrid" id="padGrid"></div>
+    <button class="ghostBtn" id="keypadClose">Step back</button>
+  </div>
+</div>
+
+<div class="panelWrap" id="dialWrap">
+  <div class="panel">
+    <h2>🔒 DIAL SAFE</h2>
+    <p class="center">Turn the dial to her tempo — the metronome in the orchestra pit still beats it.</p>
+    <div id="dialValue">40</div>
+    <div class="center" style="color:#cbb98f">beats per minute</div>
+    <input type="range" id="dialRange" min="0" max="99" value="40" aria-label="Safe dial value">
+    <div>
+      <button class="ghostBtn" id="dialMinus">−1</button>
+      <button class="bigBtn" id="dialOpen">OPEN SAFE</button>
+      <button class="ghostBtn" id="dialPlus">+1</button>
+    </div>
+    <button class="ghostBtn" id="dialClose">Step back</button>
+  </div>
+</div>
+
+<div class="panelWrap" id="journalWrap">
+  <div class="panel">
+    <h2>📓 STAGEHAND'S JOURNAL</h2>
+    <div id="journalBody"></div>
+    <button class="bigBtn" id="journalClose">Close journal</button>
+  </div>
+</div>
+
+<div class="panelWrap" id="hintWrap">
+  <div class="panel">
+    <h2>💡 VIOLETTA WHISPERS…</h2>
+    <p id="hintBody" class="center"></p>
+    <p class="center" id="hintMeta" style="color:#cbb98f"></p>
+    <button class="ghostBtn" id="hintMore">Tell me more (−grade)</button>
+    <button class="bigBtn" id="hintClose">Back to work</button>
+  </div>
+</div>
+
+<div class="panelWrap" id="endWrap">
+  <div class="panel">
+    <h2 id="endTitle"></h2>
+    <div id="gradeLetter"></div>
+    <div id="endBody"></div>
+    <p class="center" id="endStats"></p>
+    <button class="bigBtn" id="againBtn">↺ &nbsp;Play again</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main-escape-game.js"></script>
+</body>
+</html>
